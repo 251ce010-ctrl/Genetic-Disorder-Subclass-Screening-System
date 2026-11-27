@@ -1,0 +1,229 @@
+{
+  "comparison": [
+    {
+      "kernel": "linear",
+      "accuracy": 0.3501,
+      "macro_f1": 0.2951,
+      "cv_accuracy": 0.3373,
+      "cv_macro_f1": 0.2749
+    },
+    {
+      "kernel": "poly",
+      "accuracy": 0.3334,
+      "macro_f1": 0.2891,
+      "cv_accuracy": 0.3125,
+      "cv_macro_f1": 0.2595
+    },
+    {
+      "kernel": "rbf",
+      "accuracy": 0.3454,
+      "macro_f1": 0.2972,
+      "cv_accuracy": 0.3265,
+      "cv_macro_f1": 0.2718
+    }
+  ],
+  "best_kernel": "rbf",
+  "test_accuracy": 0.34775683567825855,
+  "test_macro_f1": 0.30401869719502206,
+  "labels": [
+    "Alzheimer's",
+    "Cancer",
+    "Cystic fibrosis",
+    "Diabetes",
+    "Hemochromatosis",
+    "Leber's hereditary optic neuropathy",
+    "Leigh syndrome",
+    "Mitochondrial myopathy",
+    "Tay-Sachs"
+  ],
+  "confusion_matrix": [
+    [
+      19,
+      0,
+      0,
+      2,
+      0,
+      9,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      10,
+      0,
+      0,
+      7,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      30,
+      0,
+      242,
+      142,
+      1,
+      77,
+      136,
+      18,
+      6
+    ],
+    [
+      47,
+      0,
+      89,
+      88,
+      1,
+      89,
+      26,
+      3,
+      1
+    ],
+    [
+      0,
+      33,
+      1,
+      0,
+      126,
+      0,
+      8,
+      20,
+      70
+    ],
+    [
+      33,
+      0,
+      17,
+      23,
+      0,
+      43,
+      4,
+      0,
+      0
+    ],
+    [
+      6,
+      5,
+      159,
+      43,
+      49,
+      7,
+      409,
+      183,
+      112
+    ],
+    [
+      1,
+      11,
+      46,
+      7,
+      108,
+      3,
+      272,
+      189,
+      199
+    ],
+    [
+      1,
+      31,
+      6,
+      0,
+      145,
+      0,
+      77,
+      92,
+      184
+    ]
+  ],
+  "classification_report": {
+    "Alzheimer's": {
+      "precision": 0.1386861313868613,
+      "recall": 0.6333333333333333,
+      "f1-score": 0.2275449101796407,
+      "support": 30.0
+    },
+    "Cancer": {
+      "precision": 0.1111111111111111,
+      "recall": 0.5555555555555556,
+      "f1-score": 0.18518518518518517,
+      "support": 18.0
+    },
+    "Cystic fibrosis": {
+      "precision": 0.43214285714285716,
+      "recall": 0.37116564417177916,
+      "f1-score": 0.39933993399339934,
+      "support": 652.0
+    },
+    "Diabetes": {
+      "precision": 0.28852459016393445,
+      "recall": 0.2558139534883721,
+      "f1-score": 0.2711864406779661,
+      "support": 344.0
+    },
+    "Hemochromatosis": {
+      "precision": 0.28832951945080093,
+      "recall": 0.4883720930232558,
+      "f1-score": 0.36258992805755397,
+      "support": 258.0
+    },
+    "Leber's hereditary optic neuropathy": {
+      "precision": 0.18859649122807018,
+      "recall": 0.35833333333333334,
+      "f1-score": 0.2471264367816092,
+      "support": 120.0
+    },
+    "Leigh syndrome": {
+      "precision": 0.4388412017167382,
+      "recall": 0.42034943473792397,
+      "f1-score": 0.4293963254593176,
+      "support": 973.0
+    },
+    "Mitochondrial myopathy": {
+      "precision": 0.37351778656126483,
+      "recall": 0.22607655502392343,
+      "f1-score": 0.2816691505216095,
+      "support": 836.0
+    },
+    "Tay-Sachs": {
+      "precision": 0.32167832167832167,
+      "recall": 0.34328358208955223,
+      "f1-score": 0.33212996389891697,
+      "support": 536.0
+    },
+    "accuracy": 0.34775683567825855,
+    "macro avg": {
+      "precision": 0.28682533449332887,
+      "recall": 0.4058092760841143,
+      "f1-score": 0.30401869719502206,
+      "support": 3767.0
+    },
+    "weighted avg": {
+      "precision": 0.37055049642580334,
+      "recall": 0.34775683567825855,
+      "f1-score": 0.3499656284061806,
+      "support": 3767.0
+    }
+  },
+  "baseline_accuracy": 0.2582957260419432,
+  "training_rows": 15064,
+  "test_rows": 3767,
+  "features": [
+    "Patient Age",
+    "Gender",
+    "Genes in mother's side",
+    "Inherited from father",
+    "Maternal gene",
+    "Paternal gene",
+    "Blood test result",
+    "Birth defects",
+    "Symptom 1",
+    "Symptom 2",
+    "Symptom 3",
+    "Symptom 4",
+    "Symptom 5"
+  ],
+  "cv_folds": 3,
+  "evaluation_note": "Zero recall means the model did not correctly identify any test samples for that class. Accuracy measures overall correct predictions, while Macro-F1 gives equal importance to each class."
+}
