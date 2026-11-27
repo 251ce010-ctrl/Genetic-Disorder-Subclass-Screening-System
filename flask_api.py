@@ -2,38 +2,26 @@
 import os
 import joblib
 import pandas as pd
+import numpy as np
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 
-# ---------------- FLASK CONFIGURATION ----------------
-
 app = Flask(__name__)
 CORS(app)
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MODEL_PATH = os.path.join(BASE_DIR, "svm_model.pkl")
+# Load trained SVM model
+bundle = joblib.load("svm_model.pkl")
 
-# ---------------- LOAD TRAINED MODEL ----------------
-
-if not os.path.exists(MODEL_PATH):
-    raise FileNotFoundError(
-        "svm_model.pkl not found. Please add the trained model file."
-    )
-
-bundle = joblib.load(MODEL_PATH)
-
-# Support both bundled and direct model files
-if isinstance(bundle, dict) and "model" in bundle:
+if isinstance(bundle, dict):
     model = bundle["model"]
-    FEATURES = bundle.get("features", [])
-    LABELS = bundle.get("labels", [])
+    features = bundle["features"]
+    labels = bundle.get("labels", None)
 else:
     model = bundle
-    FEATURES = []
-    LABELS = []
+    features = None
+    labels = None
 
-# ---------------- HOME ROUTE ----------------
 
 @app.route("/", methods=["GET"])
 def home():
@@ -43,71 +31,74 @@ def home():
         "status": "Success"
     })
 
-# ---------------- PREDICTION ROUTE ----------------
 
 @app.route("/predict", methods=["POST"])
 def predict():
 
     try:
-        data = request.get_json(silent=True)
+        data = request.get_json()
 
-        if not isinstance(data, dict):
-            return jsonify({
-                "error": "Please send patient details as JSON."
-            }), 400
+        if not data:
+            return jsonify({"error": "No input data received"}), 400
 
+        # Convert input into DataFrame
         input_df = pd.DataFrame([data])
 
-        # Add missing training features if required
-        if FEATURES:
-            for feature in FEATURES:
-                if feature not in input_df.columns:
-                    input_df[feature] = None
+        # Convert Yes/No values into numeric values
+        for column in input_df.columns:
+            if input_df[column].dtype == "object":
+                input_df[column] = input_df[column].replace({
+                    "Yes": 1,
+                    "No": 0,
+                    "yes": 1,
+                    "no": 0
+                })
 
-            input_df = input_df[FEATURES]
+        # Match training features
+        if features is not None:
 
+            for column in features:
+                if column not in input_df.columns:
+                    input_df[column] = np.nan
+
+            input_df = input_df[features]
+
+        # Make prediction
         prediction = model.predict(input_df)[0]
 
         result = {
             "Predicted Disorder Subclass": str(prediction)
         }
 
-        # Decision scores are not probabilities
+        # Get decision scores if supported
         if hasattr(model, "decision_function"):
-            try:
-                scores = model.decision_function(input_df)
+            scores = model.decision_function(input_df)
 
-                if getattr(scores, "ndim", 1) == 1:
-                    result["scores"] = {
-                        str(LABELS[1] if len(LABELS) > 1 else "Class 1"):
-                        float(scores[0])
-                    }
-                else:
-                    class_names = (
-                        LABELS if len(LABELS) == scores.shape[1]
-                        else [str(c) for c in model.classes_]
+            if np.ndim(scores) == 1:
+                score_values = {
+                    str(model.classes_[1]): float(scores[0]),
+                    str(model.classes_[0]): float(-scores[0])
+                }
+            else:
+                score_values = {
+                    str(class_name): float(score)
+                    for class_name, score in zip(
+                        model.classes_,
+                        scores[0]
                     )
+                }
 
-                    result["scores"] = {
-                        str(name): float(score)
-                        for name, score in zip(class_names, scores[0])
-                    }
+            result["scores"] = score_values
 
-            except Exception:
-                pass
+        return jsonify(result)
 
-        return jsonify(result), 200
-
-    except Exception as error:
+    except Exception as e:
         return jsonify({
-            "error": str(error)
+            "error": str(e)
         }), 500
 
-# ---------------- RUN APPLICATION ----------------
 
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 5000)),
-        debug=False
-    )
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
+
