@@ -10,7 +10,7 @@ from flask_cors import CORS
 app = Flask(__name__)
 CORS(app)
 
-# Load trained SVM model
+# Load trained model bundle
 bundle = joblib.load("svm_model.pkl")
 
 if isinstance(bundle, dict):
@@ -21,6 +21,40 @@ else:
     model = bundle
     features = None
     labels = []
+
+# Identify numeric columns from the original training dataset
+training_df = pd.read_csv("train_genetic_disorders.csv")
+
+target = "Disorder Subclass"
+
+drop_columns = [
+    "Patient Id",
+    "Patient First Name",
+    "Family Name",
+    "Father's name",
+    "Institute Name",
+    "Location of Institute"
+]
+
+training_df = training_df.dropna(subset=[target]).copy()
+
+training_df.drop(
+    columns=[c for c in drop_columns if c in training_df.columns],
+    inplace=True
+)
+
+X_train_data = training_df.drop(columns=[target])
+
+X_train_data = X_train_data.loc[
+    :, X_train_data.nunique(dropna=False) > 1
+]
+
+if features is not None:
+    X_train_data = X_train_data[features]
+
+numeric_features = X_train_data.select_dtypes(
+    include=["int64", "float64"]
+).columns.tolist()
 
 
 @app.route("/", methods=["GET"])
@@ -43,10 +77,10 @@ def predict():
                 "error": "No input data received"
             }), 400
 
-        # Convert input data into DataFrame
+        # Convert input to DataFrame
         input_df = pd.DataFrame([data])
 
-        # Match the original training feature columns
+        # Match model training features
         if features is not None:
 
             for column in features:
@@ -55,14 +89,7 @@ def predict():
 
             input_df = input_df[features]
 
-        # Get preprocessing information from trained pipeline
-        preprocessor = model.named_steps["preprocessor"]
-
-        numeric_features = (
-            preprocessor.transformers_[0][2]
-        )
-
-        # Convert only numeric columns
+        # Convert only numeric training columns
         for column in numeric_features:
 
             if column in input_df.columns:
@@ -86,31 +113,27 @@ def predict():
             "Predicted Disorder Subclass": str(prediction)
         }
 
-        # Get relative decision scores
+        # Get decision scores
         if hasattr(model, "decision_function"):
 
             scores = model.decision_function(input_df)
 
             if np.ndim(scores) == 1:
 
-                classes = model.classes_
-
-                score_values = {
-                    str(classes[1]): float(scores[0]),
-                    str(classes[0]): float(-scores[0])
+                result["scores"] = {
+                    str(model.classes_[1]): float(scores[0]),
+                    str(model.classes_[0]): float(-scores[0])
                 }
 
             else:
 
-                score_values = {
+                result["scores"] = {
                     str(class_name): float(score)
                     for class_name, score in zip(
                         model.classes_,
                         scores[0]
                     )
                 }
-
-            result["scores"] = score_values
 
         return jsonify(result)
 
@@ -131,4 +154,5 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=port
     )
+
 
