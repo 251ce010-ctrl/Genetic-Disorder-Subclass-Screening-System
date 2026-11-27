@@ -14,7 +14,9 @@ st.set_page_config(
 )
 
 st.title("🧬 Genetic Disorder Subclass Screening System")
-st.write("AI-Based Genetic Disorder Screening Using Support Vector Machine (SVM)")
+st.write(
+    "AI-Based Genetic Disorder Screening Using Support Vector Machine (SVM)"
+)
 
 st.warning(
     "Educational prototype only. This system is not a medical diagnosis "
@@ -27,8 +29,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 API_URL = os.getenv(
     "FLASK_API_URL",
-    "http://127.0.0.1:5000"
-)
+    "https://genetic-disorder-flask-api.onrender.com"
+).rstrip("/")
 
 RESULTS_FILE = os.path.join(BASE_DIR, "model_results.json")
 
@@ -132,13 +134,16 @@ if submitted:
     }
 
     try:
-        response = requests.post(
-            f"{API_URL}/predict",
-            json=patient_data,
-            timeout=30
-        )
+        with st.spinner("Connecting to Flask API and predicting..."):
+
+            response = requests.post(
+                f"{API_URL}/predict",
+                json=patient_data,
+                timeout=90
+            )
 
         if response.status_code == 200:
+
             result = response.json()
 
             st.success("Prediction completed successfully!")
@@ -152,7 +157,9 @@ if submitted:
             st.info(str(prediction))
 
             if "scores" in result:
+
                 st.subheader("Relative Class Scores")
+
                 st.caption(
                     "These are model scores, not calibrated probabilities."
                 )
@@ -160,11 +167,16 @@ if submitted:
                 scores = result["scores"]
 
                 if isinstance(scores, dict):
+
                     score_df = pd.DataFrame(
                         list(scores.items()),
                         columns=["Disorder Subclass", "Score"]
                     )
-                    st.dataframe(score_df, use_container_width=True)
+
+                    st.dataframe(
+                        score_df,
+                        use_container_width=True
+                    )
 
         else:
             st.error(
@@ -173,7 +185,13 @@ if submitted:
 
     except requests.exceptions.ConnectionError:
         st.error(
-            "Cannot connect to Flask API. Please start flask_api.py first."
+            "Cannot connect to Flask API. Please check the Render service."
+        )
+
+    except requests.exceptions.Timeout:
+        st.error(
+            "Flask API request timed out. The free Render service may be "
+            "starting. Please try again."
         )
 
     except Exception as error:
@@ -225,6 +243,7 @@ if os.path.exists(RESULTS_FILE):
 
         if comparison:
             comparison_df = pd.DataFrame(comparison)
+
             st.dataframe(
                 comparison_df,
                 use_container_width=True,
@@ -241,7 +260,11 @@ if os.path.exists(RESULTS_FILE):
 
         if report:
             report_df = pd.DataFrame(report).transpose()
-            st.dataframe(report_df, use_container_width=True)
+
+            st.dataframe(
+                report_df,
+                use_container_width=True
+            )
 
             st.caption(
                 "A zero-recall class means the model did not correctly "
@@ -256,7 +279,11 @@ if os.path.exists(RESULTS_FILE):
 
         if matrix:
             matrix_df = pd.DataFrame(matrix)
-            st.dataframe(matrix_df, use_container_width=True)
+
+            st.dataframe(
+                matrix_df,
+                use_container_width=True
+            )
 
         st.caption(
             "This evaluation is based on the held-out test dataset."
@@ -272,6 +299,8 @@ else:
     )
 
 st.divider()
+
 st.caption(
     "Genetic Disorder Subclass Screening System | SVM | Flask | Streamlit"
 )
+
