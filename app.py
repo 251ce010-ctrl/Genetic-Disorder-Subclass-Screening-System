@@ -1,30 +1,36 @@
 
+import os
+import json
+import requests
 import streamlit as st
 import pandas as pd
-import numpy as np
-
-from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
-from sklearn.impute import SimpleImputer
-from sklearn.ensemble import RandomForestClassifier
 
 # ---------------- PAGE SETTINGS ----------------
 
 st.set_page_config(
     page_title="Genetic Disorder Screening",
     page_icon="🧬",
-    layout="centered"
+    layout="wide"
 )
 
-st.title("🧬 Genetic Disorder Subclass Screening")
-st.write("AI-Based Genetic Disorder Prediction System")
-st.info("Enter the patient details below to get a model prediction.")
-import os
+st.title("🧬 Genetic Disorder Subclass Screening System")
+st.write("AI-Based Genetic Disorder Screening Using Support Vector Machine (SVM)")
+
+st.warning(
+    "Educational prototype only. This system is not a medical diagnosis "
+    "and must not replace professional medical advice."
+)
+
+# ---------------- CONFIGURATION ----------------
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATASET = os.path.join(BASE_DIR, "train_genetic_disorders.csv")
 
+API_URL = os.getenv(
+    "FLASK_API_URL",
+    "http://127.0.0.1:5000"
+)
+
+RESULTS_FILE = os.path.join(BASE_DIR, "model_results.json")
 
 FEATURES = [
     "Patient Age",
@@ -42,203 +48,230 @@ FEATURES = [
     "Symptom 5"
 ]
 
-TARGET = "Disorder Subclass"
-
-
-# ---------------- TRAIN MODEL ----------------
-
-@st.cache_resource
-def train_model():
-
-    df = pd.read_csv(DATASET)
-
-    # Check required columns
-    missing = [c for c in FEATURES + [TARGET] if c not in df.columns]
-
-    if missing:
-        raise ValueError("Missing dataset columns: " + str(missing))
-
-    # Keep only required columns
-    df = df[FEATURES + [TARGET]].copy()
-
-    # Remove rows without target
-    df = df.dropna(subset=[TARGET])
-
-    # Clean target text
-    df[TARGET] = df[TARGET].astype(str).str.strip()
-
-    # Remove empty target values
-    df = df[df[TARGET] != ""]
-
-    X = df[FEATURES]
-    y = df[TARGET]
-
-    numeric_features = ["Patient Age"]
-
-    categorical_features = [
-        c for c in FEATURES if c not in numeric_features
-    ]
-
-    numeric_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="median"))
-    ])
-
-    categorical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("encoder", OneHotEncoder(handle_unknown="ignore"))
-    ])
-
-    preprocessing = ColumnTransformer([
-        ("num", numeric_pipeline, numeric_features),
-        ("cat", categorical_pipeline, categorical_features)
-    ])
-
-    model = Pipeline([
-        ("preprocessing", preprocessing),
-        ("classifier", RandomForestClassifier(
-            n_estimators=200,
-            random_state=42,
-            class_weight="balanced",
-            n_jobs=-1
-        ))
-    ])
-
-    model.fit(X, y)
-
-    # Find the most common genetic disorder for each subclass
-    disorder_map = (
-        pd.read_csv(DATASET)
-        .dropna(subset=["Disorder Subclass", "Genetic Disorder"])
-        .groupby("Disorder Subclass")["Genetic Disorder"]
-        .agg(lambda x: x.mode().iloc[0])
-        .to_dict()
-    )
-
-    return model, disorder_map, len(df)
-
-
-try:
-    with st.spinner("Loading and training the AI model..."):
-        model, disorder_map, total_rows = train_model()
-
-    st.success("AI model is ready!")
-
-except Exception as e:
-    st.error("Unable to load the model or dataset.")
-    st.write("Error:", str(e))
-    st.stop()
-
-
 # ---------------- PATIENT INPUT FORM ----------------
 
-st.subheader("Patient Details")
+st.header("1. Patient Information")
 
-with st.form("prediction_form"):
+with st.form("patient_form"):
 
-    age = st.number_input(
-        "Patient Age",
-        min_value=0,
-        max_value=120,
-        value=12
-    )
+    col1, col2 = st.columns(2)
 
-    gender = st.selectbox(
-        "Gender",
-        ["Male", "Female"]
-    )
-
-    maternal_side = st.selectbox(
-        "Genes in mother's side",
-        ["Yes", "No"]
-    )
-
-    inherited_father = st.selectbox(
-        "Inherited from father",
-        ["Yes", "No"]
-    )
-
-    maternal_gene = st.selectbox(
-        "Maternal gene",
-        ["Yes", "No"]
-    )
-
-    paternal_gene = st.selectbox(
-        "Paternal gene",
-        ["Yes", "No"]
-    )
-
-    blood_test = st.selectbox(
-        "Blood test result",
-        ["normal", "abnormal", "inconclusive"]
-    )
-
-    birth_defects = st.selectbox(
-        "Birth defects",
-        ["Singular", "Multiple"]
-    )
-
-    st.subheader("Symptoms")
-
-    symptom_values = []
-
-    for i in range(1, 6):
-        answer = st.selectbox(
-            f"Symptom {i}",
-            ["No", "Yes"],
-            key=f"symptom_{i}"
+    with col1:
+        age = st.number_input(
+            "Patient Age",
+            min_value=0,
+            max_value=120,
+            value=4
         )
 
-        symptom_values.append(1 if answer == "Yes" else 0)
+        gender = st.selectbox(
+            "Gender",
+            ["Male", "Female"]
+        )
+
+        maternal_side = st.selectbox(
+            "Genes in mother's side",
+            ["Yes", "No"]
+        )
+
+        inherited = st.selectbox(
+            "Inherited from father",
+            ["Yes", "No"]
+        )
+
+        maternal_gene = st.selectbox(
+            "Maternal gene",
+            ["Yes", "No"]
+        )
+
+        paternal_gene = st.selectbox(
+            "Paternal gene",
+            ["Yes", "No"]
+        )
+
+        blood_test = st.selectbox(
+            "Blood test result",
+            ["Positive", "Negative", "Inconclusive", "Not available"]
+        )
+
+    with col2:
+        birth_defects = st.selectbox(
+            "Birth defects",
+            ["Yes", "No"]
+        )
+
+        symptom1 = st.selectbox("Symptom 1", ["Yes", "No"])
+        symptom2 = st.selectbox("Symptom 2", ["Yes", "No"])
+        symptom3 = st.selectbox("Symptom 3", ["Yes", "No"])
+        symptom4 = st.selectbox("Symptom 4", ["Yes", "No"])
+        symptom5 = st.selectbox("Symptom 5", ["Yes", "No"])
 
     submitted = st.form_submit_button(
-        "🔍 Predict Genetic Disorder",
+        "Predict Disorder Subclass",
         use_container_width=True
     )
-
 
 # ---------------- PREDICTION ----------------
 
 if submitted:
 
-    patient_data = pd.DataFrame([{
+    patient_data = {
         "Patient Age": age,
         "Gender": gender,
         "Genes in mother's side": maternal_side,
-        "Inherited from father": inherited_father,
+        "Inherited from father": inherited,
         "Maternal gene": maternal_gene,
         "Paternal gene": paternal_gene,
         "Blood test result": blood_test,
         "Birth defects": birth_defects,
-        "Symptom 1": symptom_values[0],
-        "Symptom 2": symptom_values[1],
-        "Symptom 3": symptom_values[2],
-        "Symptom 4": symptom_values[3],
-        "Symptom 5": symptom_values[4]
-    }])
+        "Symptom 1": symptom1,
+        "Symptom 2": symptom2,
+        "Symptom 3": symptom3,
+        "Symptom 4": symptom4,
+        "Symptom 5": symptom5
+    }
 
-    prediction = model.predict(patient_data)[0]
+    try:
+        response = requests.post(
+            f"{API_URL}/predict",
+            json=patient_data,
+            timeout=30
+        )
 
-    genetic_disorder = disorder_map.get(
-        prediction,
-        "Not available"
-    )
+        if response.status_code == 200:
+            result = response.json()
 
-    st.divider()
-    st.subheader("Prediction Result")
+            st.success("Prediction completed successfully!")
 
-    st.success("Prediction completed!")
+            prediction = result.get(
+                "Predicted Disorder Subclass",
+                result.get("prediction", "Prediction unavailable")
+            )
 
-    st.write("**Predicted Genetic Disorder:**")
-    st.write(genetic_disorder)
+            st.subheader("Predicted Disorder Subclass")
+            st.info(str(prediction))
 
-    st.write("**Predicted Disorder Subclass:**")
-    st.write(prediction)
+            if "scores" in result:
+                st.subheader("Relative Class Scores")
+                st.caption(
+                    "These are model scores, not calibrated probabilities."
+                )
 
-    st.caption(
-        "This is an educational machine-learning demonstration, "
-        "not a medical diagnosis. Consult a qualified healthcare professional."
+                scores = result["scores"]
+
+                if isinstance(scores, dict):
+                    score_df = pd.DataFrame(
+                        list(scores.items()),
+                        columns=["Disorder Subclass", "Score"]
+                    )
+                    st.dataframe(score_df, use_container_width=True)
+
+        else:
+            st.error(
+                f"Flask API Error: {response.status_code} - {response.text}"
+            )
+
+    except requests.exceptions.ConnectionError:
+        st.error(
+            "Cannot connect to Flask API. Please start flask_api.py first."
+        )
+
+    except Exception as error:
+        st.error(f"Error: {error}")
+
+# ---------------- MODEL EVALUATION ----------------
+
+st.divider()
+st.header("2. Model Evaluation")
+
+if os.path.exists(RESULTS_FILE):
+
+    try:
+        with open(RESULTS_FILE, "r", encoding="utf-8") as file:
+            results = json.load(file)
+
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric(
+            "Selected Kernel",
+            str(results.get("best_kernel", "N/A")).upper()
+        )
+
+        col2.metric(
+            "Test Accuracy",
+            f"{results.get('test_accuracy', 0):.2%}"
+        )
+
+        col3.metric(
+            "Macro-F1 Score",
+            f"{results.get('test_macro_f1', 0):.3f}"
+        )
+
+        col4.metric(
+            "Majority Baseline",
+            f"{results.get('baseline_accuracy', 0):.2%}"
+        )
+
+        st.caption(
+            "Macro-F1 gives equal importance to each disorder subclass. "
+            "Accuracy alone may hide poor performance on rare classes."
+        )
+
+        # Kernel comparison
+
+        st.subheader("Kernel Comparison")
+
+        comparison = results.get("comparison", [])
+
+        if comparison:
+            comparison_df = pd.DataFrame(comparison)
+            st.dataframe(
+                comparison_df,
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.info("Kernel comparison data is unavailable.")
+
+        # Classification report
+
+        st.subheader("Per-Class Classification Report")
+
+        report = results.get("classification_report", {})
+
+        if report:
+            report_df = pd.DataFrame(report).transpose()
+            st.dataframe(report_df, use_container_width=True)
+
+            st.caption(
+                "A zero-recall class means the model did not correctly "
+                "identify any actual samples belonging to that class."
+            )
+
+        # Confusion matrix
+
+        st.subheader("Confusion Matrix")
+
+        matrix = results.get("confusion_matrix", [])
+
+        if matrix:
+            matrix_df = pd.DataFrame(matrix)
+            st.dataframe(matrix_df, use_container_width=True)
+
+        st.caption(
+            "This evaluation is based on the held-out test dataset."
+        )
+
+    except Exception as error:
+        st.error(f"Unable to load evaluation results: {error}")
+
+else:
+    st.info(
+        "model_results.json not found. Run train_model.py to generate "
+        "the model evaluation results."
     )
 
 st.divider()
-st.caption(f"Training records used: {total_rows:,}")
-st.caption("Genetic Disorder Subclass Screening System")
+st.caption(
+    "Genetic Disorder Subclass Screening System | SVM | Flask | Streamlit"
+)
